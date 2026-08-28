@@ -368,3 +368,86 @@ label {
   min-width: 82px;
   text-align: right;
 }
+
+/* Feinschnitt der Wortzeiten */
+.word-editor {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.word-strip {
+  position: relative;
+  height: 62px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.word-block {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  font-family: 'Amiri Quran', serif;
+  font-size: 20px;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(201, 162, 39, 0.07);
+  overflow: hidden;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.word-block.active {
+  background: rgba(245, 211, 107, 0.22);
+  color: #f5d36b;
+}
+
+.word-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  margin-left: -7px;
+  cursor: col-resize;
+}
+
+.word-handle::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+}
+
+.word-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: #fff;
+  pointer-events: none;
+}
+
+.tap-area {
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.tap-button {
+  width: 100%;
+  padding: 16px;
+  font-size: 15px;
+  display: grid;
+  gap: 6px;
+}
+
+.tap-button span {
+  font-family: 'Amiri Quran', serif;
+  font-size: 26px;
+}

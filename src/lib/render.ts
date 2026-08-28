@@ -148,8 +148,62 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return lines
 }
 
+/** Ein Wort mit seiner Breite und seiner Nummer im Vers. */
+interface LaidOutWord {
+  text: string
+  index: number
+  width: number
+}
+
+interface LaidOutLine {
+  words: LaidOutWord[]
+  width: number
+}
+
+/**
+ * Breite eines Leerzeichens. In Quranschriften ist es sehr schmal gesetzt;
+ * für die Wort-für-Wort-Darstellung brauchen wir einen sichtbaren Abstand.
+ */
+function spaceWidth(ctx: CanvasRenderingContext2D, fontPx: number): number {
+  const measured = ctx.measureText('\u00a0').width
+  return Math.max(measured, fontPx * 0.26)
+}
+
+/**
+ * Arabischen Vers wortweise in Zeilen umbrechen.
+ * Jedes Wort wird einzeln vermessen, damit es später einzeln
+ * eingefärbt werden kann — innerhalb eines Wortes bleiben die
+ * Buchstaben dabei normal verbunden.
+ */
+function wrapWords(
+  ctx: CanvasRenderingContext2D,
+  words: string[],
+  maxWidth: number,
+  fontPx: number,
+): LaidOutLine[] {
+  const gap = spaceWidth(ctx, fontPx)
+  const lines: LaidOutLine[] = []
+  let current: LaidOutWord[] = []
+  let width = 0
+
+  words.forEach((text, index) => {
+    const w = ctx.measureText(text).width
+    const added = current.length === 0 ? w : width + gap + w
+    if (current.length > 0 && added > maxWidth) {
+      lines.push({ words: current, width })
+      current = [{ text, index, width: w }]
+      width = w
+    } else {
+      current.push({ text, index, width: w })
+      width = added
+    }
+  })
+  if (current.length) lines.push({ words: current, width })
+  return lines
+}
+
 interface Block {
-  arabicLines: string[]
+  arabicLines: LaidOutLine[]
   arabicPx: number
   translationLines: string[]
   translationPx: number
@@ -172,11 +226,12 @@ function layout(
   const maxWidth = w * 0.84
   const maxHeight = h * 0.66
   let arabicPx = style.arabicSize * ref
+  const words = clip.words.length ? clip.words : clip.arabic.split(/\s+/).filter(Boolean)
 
-  for (let attempt = 0; attempt < 24; attempt++) {
+  for (let attempt = 0; attempt < 30; attempt++) {
     const translationPx = arabicPx * style.translationScale
     ctx.font = `${arabicPx}px ${ARABIC_FONT}`
-    const arabicLines = wrap(ctx, clip.arabic, maxWidth)
+    const arabicLines = wrapWords(ctx, words, maxWidth, arabicPx)
     ctx.font = `${translationPx}px ${LATIN_FONT}`
     const translationLines =
       showTranslation && clip.translation ? wrap(ctx, clip.translation, maxWidth * 0.94) : []
@@ -192,6 +247,17 @@ function layout(
     arabicPx *= 0.94
   }
   return { arabicLines: [], arabicPx, translationLines: [], translationPx: 0, height: 0 }
+}
+
+/** Welches Wort wird zur Zeit t rezitiert? -1, wenn noch keines. */
+export function activeWord(clip: VerseClip, time: number): number {
+  const times = clip.wordTimes
+  if (!times || times.length < 2) return -1
+  if (time < times[0]) return -1
+  for (let i = 0; i < times.length - 1; i++) {
+    if (time < times[i + 1]) return i
+  }
+  return times.length - 2
 }
 
 /** Zeichnet ein einzelnes Videobild. */
@@ -255,19 +321,45 @@ export function renderFrame(
       ctx.shadowOffsetY = ref * 0.003
     }
 
-    ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
-    ctx.direction = 'rtl'
-    ctx.fillStyle = style.arabicColor
     ctx.font = `${block.arabicPx}px ${ARABIC_FONT}`
     const arabicLineHeight = block.arabicPx * 1.75
+    const gap = spaceWidth(ctx, block.arabicPx)
+    const active = style.highlight === 'off' ? -1 : activeWord(clip, time)
+
+    // Wörter einzeln setzen, von rechts nach links — nur so lässt sich das
+    // gerade rezitierte Wort getrennt einfärben.
+    ctx.textAlign = 'left'
+    ctx.direction = 'ltr'
+    const baseAlpha = ctx.globalAlpha
     for (const line of block.arabicLines) {
       y += arabicLineHeight
-      ctx.fillText(line, w / 2, y - arabicLineHeight * 0.28)
+      const baseline = y - arabicLineHeight * 0.28
+      let right = w / 2 + line.width / 2
+      for (const word of line.words) {
+        const x = right - word.width
+        const state = wordAppearance(style, word.index, active, clip, time)
+        if (state.alpha > 0.005) {
+          ctx.globalAlpha = baseAlpha * state.alpha
+          ctx.fillStyle = state.color
+          if (state.glow > 0) {
+            ctx.shadowColor = state.color
+            ctx.shadowBlur = block.arabicPx * 0.5 * state.glow
+          }
+          ctx.fillText(word.text, x, baseline)
+          if (state.glow > 0 && style.shadow > 0) {
+            ctx.shadowColor = `rgba(0,0,0,${0.85 * style.shadow})`
+            ctx.shadowBlur = Math.min(w, h) * 0.022 * style.shadow
+          }
+        }
+        right -= word.width + gap
+      }
     }
+    ctx.globalAlpha = baseAlpha
 
     if (block.translationLines.length) {
       y += block.arabicPx * 0.75
+      ctx.textAlign = 'center'
       ctx.direction = 'ltr'
       ctx.fillStyle = style.translationColor
       ctx.font = `${block.translationPx}px ${LATIN_FONT}`
@@ -296,6 +388,36 @@ export function renderFrame(
     ctx.fillText(style.watermark, w / 2, h * 0.955)
   }
   ctx.restore()
+}
+
+/** Farbe, Deckkraft und Leuchten eines einzelnen Wortes. */
+function wordAppearance(
+  style: Style,
+  index: number,
+  active: number,
+  clip: VerseClip,
+  time: number,
+): { color: string; alpha: number; glow: number } {
+  if (style.highlight === 'off' || active < 0) {
+    return { color: style.arabicColor, alpha: 1, glow: 0 }
+  }
+
+  if (style.highlight === 'reveal') {
+    if (index > active) return { color: style.arabicColor, alpha: 0, glow: 0 }
+    // Das neue Wort blendet kurz ein, statt hart zu erscheinen.
+    const appeared = clip.wordTimes[index] ?? clip.start
+    const fade = Math.min(1, Math.max(0, (time - appeared) / 0.14))
+    const isActive = index === active
+    return {
+      color: isActive ? style.highlightColor : style.arabicColor,
+      alpha: isActive ? fade : 1,
+      glow: isActive ? 0.35 * fade : 0,
+    }
+  }
+
+  // 'glow': aktives Wort leuchtet, der Rest tritt zurück.
+  if (index === active) return { color: style.highlightColor, alpha: 1, glow: 0.6 }
+  return { color: style.arabicColor, alpha: style.dimOpacity, glow: 0 }
 }
 
 function applyAnimation(

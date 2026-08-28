@@ -15,6 +15,9 @@ keine Kosten, nichts wird hochgeladen.
 - **Eigene Rezitation hochladen** (MP3, M4A, WAV, OGG)
 - **Automatische Synchronisation**: Die App findet die Atempausen im Audio und
   verteilt die Verse darauf — Korrektur per Ziehen in der Zeitleiste
+- **Wort-für-Wort-Mitleuchten**: Die App schätzt aus Wortlänge und
+  Lautstärkeverlauf, wann welches Wort rezitiert wird. Korrigieren geht per
+  Ziehen oder indem man die Wörter einmal im Takt mittippt.
 - **Aussehen**: Hintergrundverläufe oder eigenes Bild/Video, Schriftgröße,
   Farben, Textposition, Abdunklung, Weichzeichner, Vignette, Schatten,
   vier Text-Animationen, eigener Schriftzug
@@ -29,7 +32,8 @@ Arabischer Text: Uthmani (Hafs). Schrift: Amiri Quran (SIL Open Font License).
 npm install
 npm run dev        # erzeugt vorher die Quran-Daten aus data-src/
 npm run build
-npm run test:e2e   # echter Browsertest inkl. Video-Export
+npm run test:e2e     # echter Browsertest inkl. Video-Export
+npm run test:visual  # Bilder der Wort-für-Wort-Darstellung
 ```
 
 ### Aufbau
@@ -37,6 +41,7 @@ npm run test:e2e   # echter Browsertest inkl. Video-Export
 | Datei | Aufgabe |
 | --- | --- |
 | `src/lib/render.ts` | Zeichnet ein Videobild. **Vorschau und Export benutzen genau diese Funktion** — deshalb sieht der Export exakt aus wie die Vorschau. |
+| `src/lib/words.ts` | Schätzt die Wortzeiten aus Wortgewicht und Lautstärkeverlauf |
 | `src/lib/audio.ts` | Audio dekodieren, Lautstärke-Hüllkurve, automatische Verserkennung über die Pausen |
 | `src/lib/export.ts` | Bild-für-Bild-Kodierung nach MP4/WebM (WebCodecs über mediabunny) |
 | `src/lib/player.ts` | Wiedergabe der Vorschau |

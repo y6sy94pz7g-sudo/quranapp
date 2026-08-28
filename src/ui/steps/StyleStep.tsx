@@ -2,7 +2,13 @@
 import { useRef } from 'react'
 import { useApp } from '../../store'
 import { GRADIENTS } from '../../lib/render'
-import type { AnimationId } from '../../types'
+import type { AnimationId, HighlightId } from '../../types'
+
+const HIGHLIGHTS: { id: HighlightId; label: string; hint: string }[] = [
+  { id: 'glow', label: 'Wort leuchtet mit', hint: 'Das rezitierte Wort leuchtet, der Rest tritt zurück.' },
+  { id: 'reveal', label: 'Wort für Wort aufdecken', hint: 'Der Vers baut sich mit der Rezitation auf.' },
+  { id: 'off', label: 'Ganzer Vers', hint: 'Der ganze Vers steht gleichmäßig im Bild.' },
+]
 
 const ANIMATIONS: { id: AnimationId; label: string }[] = [
   { id: 'fade', label: 'Sanft einblenden' },
@@ -102,6 +108,48 @@ export function StyleStep() {
           </p>
         )}
       </div>
+
+      <div className="field">
+        <label>Wort-Hervorhebung</label>
+        <div className="row">
+          {HIGHLIGHTS.map((h) => (
+            <button
+              key={h.id}
+              className="chip"
+              aria-pressed={style.highlight === h.id}
+              onClick={() => patchStyle({ highlight: h.id })}
+            >
+              {h.label}
+            </button>
+          ))}
+        </div>
+        <p className="muted" style={{ marginTop: 6 }}>
+          {HIGHLIGHTS.find((h) => h.id === style.highlight)?.hint}
+        </p>
+      </div>
+
+      {style.highlight !== 'off' && (
+        <div className="grid-2">
+          <div className="field">
+            <label>Farbe des aktiven Wortes</label>
+            <input
+              type="color"
+              value={style.highlightColor}
+              onChange={(e) => patchStyle({ highlightColor: e.target.value })}
+            />
+          </div>
+          {style.highlight === 'glow' && (
+            <Slider
+              label="Übrige Wörter"
+              min={0.15}
+              max={1}
+              value={style.dimOpacity}
+              onChange={(v) => patchStyle({ dimOpacity: v })}
+              format={(v) => `${Math.round(v * 100)} %`}
+            />
+          )}
+        </div>
+      )}
 
       <div className="field">
         <label>Animation</label>

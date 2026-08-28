@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { useApp } from '../../store'
 import { usePlayer, formatTime } from '../../lib/player'
 import { Timeline } from '../Timeline'
+import { WordEditor } from '../WordEditor'
 
 export function AudioStep() {
   const { audioName, audioLoading, audioError, clips, loadAudio, clearAudio, resync } = useApp()
@@ -72,6 +73,7 @@ export function AudioStep() {
             </button>
           </div>
           <Timeline />
+          <WordEditor />
         </>
       )}
 

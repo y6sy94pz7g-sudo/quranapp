@@ -13,6 +13,7 @@ import {
 import { loadSurahs, loadVerseRange } from './lib/quran'
 import { autoSegment, buildEnvelope, decodeAudioFile, type Envelope } from './lib/audio'
 import { PREROLL, TAIL } from './lib/render'
+import { estimateWordTimes, splitWords } from './lib/words'
 
 interface AppState {
   surahs: Surah[]
@@ -45,9 +46,16 @@ interface AppState {
   clearAudio: () => void
   resync: () => void
   setBoundary: (index: number, time: number) => void
+  setWordTimes: (clipIndex: number, times: number[]) => void
+  resyncWords: (clipIndex: number) => void
   setBackground: (bg: Background) => void
   patchStyle: (patch: Partial<Style>) => void
   resetStyle: () => void
+}
+
+/** Berechnet die Wortzeiten eines Verses neu. */
+function retimeWords(clip: VerseClip, envelope: Envelope | null): VerseClip {
+  return { ...clip, wordTimes: estimateWordTimes(clip.words, clip.start, clip.end, envelope) }
 }
 
 /** Verteilt die Verse gleichmäßig, solange noch kein Audio da ist. */
@@ -98,14 +106,22 @@ export const useApp = create<AppState>((set, get) => ({
       surah,
       from: f,
       to: t,
-      clips: verses.map((v, i) => ({
-        surah,
-        verse: v.verse,
-        arabic: v.arabic,
-        translation: v.translation,
-        start: timings[i].start,
-        end: timings[i].end,
-      })),
+      clips: verses.map((v, i) => {
+        const words = splitWords(v.arabic)
+        return retimeWords(
+          {
+            surah,
+            verse: v.verse,
+            arabic: v.arabic,
+            translation: v.translation,
+            start: timings[i].start,
+            end: timings[i].end,
+            words,
+            wordTimes: [],
+          },
+          get().envelope,
+        )
+      }),
     })
     get().resync()
   },
@@ -153,7 +169,7 @@ export const useApp = create<AppState>((set, get) => ({
     set({ audioName: null, audioUrl: null, audioBuffer: null, envelope: null })
     const clips = get().clips
     const timings = placeholderTimings(clips.length)
-    set({ clips: clips.map((c, i) => ({ ...c, ...timings[i] })) })
+    set({ clips: clips.map((c, i) => retimeWords({ ...c, ...timings[i] }, null)) })
   },
 
   /** Verse automatisch neu auf das Audio verteilen. */
@@ -162,7 +178,9 @@ export const useApp = create<AppState>((set, get) => ({
     if (!envelope || clips.length === 0) return
     const segments = autoSegment(envelope, clips.length)
     set({
-      clips: clips.map((c, i) => ({ ...c, start: segments[i].start, end: segments[i].end })),
+      clips: clips.map((c, i) =>
+        retimeWords({ ...c, start: segments[i].start, end: segments[i].end }, envelope),
+      ),
     })
   },
 
@@ -173,19 +191,44 @@ export const useApp = create<AppState>((set, get) => ({
   setBoundary(index, time) {
     const clips = [...get().clips]
     if (clips.length === 0) return
+    const env = get().envelope
     const min = 0.15
     if (index === 0) {
-      clips[0] = { ...clips[0], start: Math.min(time, clips[0].end - min) }
+      clips[0] = retimeWords({ ...clips[0], start: Math.min(time, clips[0].end - min) }, env)
     } else if (index === clips.length) {
       const last = clips.length - 1
-      clips[last] = { ...clips[last], end: Math.max(time, clips[last].start + min) }
+      clips[last] = retimeWords(
+        { ...clips[last], end: Math.max(time, clips[last].start + min) },
+        env,
+      )
     } else {
       const before = clips[index - 1]
       const after = clips[index]
       const t = Math.min(Math.max(time, before.start + min), after.end - min)
-      clips[index - 1] = { ...before, end: t }
-      clips[index] = { ...after, start: t }
+      clips[index - 1] = retimeWords({ ...before, end: t }, env)
+      clips[index] = retimeWords({ ...after, start: t }, env)
     }
+    set({ clips })
+  },
+
+  /** Von Hand gesetzte Wortzeiten übernehmen (Feinschnitt oder Tippen im Takt). */
+  setWordTimes(clipIndex, times) {
+    const clips = [...get().clips]
+    const clip = clips[clipIndex]
+    if (!clip) return
+    const sorted = [...times].sort((a, b) => a - b)
+    sorted[0] = clip.start
+    sorted[sorted.length - 1] = clip.end
+    clips[clipIndex] = { ...clip, wordTimes: sorted }
+    set({ clips })
+  },
+
+  /** Wortzeiten eines Verses neu berechnen lassen. */
+  resyncWords(clipIndex) {
+    const clips = [...get().clips]
+    const clip = clips[clipIndex]
+    if (!clip) return
+    clips[clipIndex] = retimeWords(clip, get().envelope)
     set({ clips })
   },
 

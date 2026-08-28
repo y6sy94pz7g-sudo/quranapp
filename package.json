@@ -11,7 +11,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:e2e": "node tests/make-test-audio.mjs tests/test-recitation.wav && node tests/smoke.mjs"
+    "test:e2e": "node tests/make-test-audio.mjs tests/test-recitation.wav && node tests/smoke.mjs",
+    "test:visual": "node tests/visual.mjs"
   },
   "dependencies": {
     "@fontsource/amiri-quran": "^5.3.0",

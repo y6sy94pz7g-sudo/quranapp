@@ -30,9 +30,16 @@ export interface VerseClip {
   /** Sekunden ab Audiobeginn. */
   start: number
   end: number
+  /** Der arabische Text in einzelne Wörter zerlegt. */
+  words: string[]
+  /** Wortgrenzen in Sekunden; Länge = words.length + 1. */
+  wordTimes: number[]
 }
 
 export type AnimationId = 'fade' | 'rise' | 'blur' | 'none'
+
+/** Wie das gerade rezitierte Wort hervorgehoben wird. */
+export type HighlightId = 'off' | 'glow' | 'reveal'
 
 export interface Style {
   /** Schriftgröße des arabischen Textes, relativ zur Videobreite (0.04–0.12). */
@@ -46,6 +53,12 @@ export interface Style {
   animation: AnimationId
   /** Länge der Ein-/Ausblendung in Sekunden. */
   fadeDuration: number
+  /** Hervorhebung des gerade rezitierten Wortes. */
+  highlight: HighlightId
+  /** Farbe des aktiven Wortes. */
+  highlightColor: string
+  /** Deckkraft der noch nicht rezitierten Wörter, 0–1. */
+  dimOpacity: number
   /** Abdunklung des Hintergrunds, 0–1. */
   darken: number
   /** Weichzeichnung des Hintergrunds in Pixeln (bezogen auf 1080px Breite). */
@@ -66,6 +79,9 @@ export const DEFAULT_STYLE: Style = {
   verticalAlign: 0.5,
   animation: 'fade',
   fadeDuration: 0.45,
+  highlight: 'glow',
+  highlightColor: '#f5d36b',
+  dimOpacity: 0.42,
   darken: 0.45,
   blur: 0,
   vignette: 0.35,
