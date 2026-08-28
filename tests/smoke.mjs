@@ -3,7 +3,7 @@
  * Seite laden -> Audio hochladen -> Auto-Sync prüfen -> Video exportieren.
  */
 import { chromium } from 'playwright'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:4173'
 const shots = 'tests/screenshots'
@@ -51,10 +51,15 @@ await page.waitForSelector('a[download]', { timeout: 180000 })
 const info = await page.evaluate(async () => {
   const a = document.querySelector('a[download]')
   const res = await fetch(a.href)
-  const blob = await res.blob()
-  return { name: a.getAttribute('download'), size: blob.size, type: blob.type }
+  const buffer = await res.arrayBuffer()
+  return {
+    name: a.getAttribute('download'),
+    size: buffer.byteLength,
+    bytes: [...new Uint8Array(buffer)],
+  }
 })
-console.log('Export:', info)
+writeFileSync(`${shots}/${info.name}`, Buffer.from(info.bytes))
+console.log('Export:', { name: info.name, size: info.size })
 if (info.size < 20000) throw new Error(`Videodatei zu klein: ${info.size} Bytes`)
 await page.screenshot({ path: `${shots}/05-export.png`, fullPage: true })
 
